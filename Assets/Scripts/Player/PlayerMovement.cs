@@ -1,8 +1,9 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Unity.Netcode;
 
 [RequireComponent(typeof(Rigidbody))]
-public class PlayerMovement : MonoBehaviour
+public class PlayerMovement : NetworkBehaviour
 {
     [Header("Identity")]
     [SerializeField] private PlayerSide side = PlayerSide.Player1;
@@ -42,15 +43,21 @@ public class PlayerMovement : MonoBehaviour
 
     private void Update()
     {
-        if (enableLocalInput)
+        if (IsOwner && enableLocalInput && IsSpawned)
         {
-            SetMovementInput(ReadInput());
+            if (IsServer)
+                SetMovementInput(ReadInput());
+            else
+                SendMovementToServerRpc(ReadInput());
         }
     }
 
     private void FixedUpdate()
     {
-        ApplyMovement();
+        if (IsServer && !body.isKinematic)
+        {
+            ApplyMovement();   
+        }
     }
 
     // Entry point for any input source (keyboard now, network-authorized input later).
@@ -82,5 +89,11 @@ public class PlayerMovement : MonoBehaviour
         {
             body.MoveRotation(Quaternion.LookRotation(movementInput, Vector3.up));
         }
+    }
+
+    [ServerRpc]
+    private void SendMovementToServerRpc(Vector3 direction)
+    {
+        SetMovementInput(direction);
     }
 }

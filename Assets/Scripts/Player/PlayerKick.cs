@@ -1,8 +1,9 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Unity.Netcode;
 
 [RequireComponent(typeof(Rigidbody))]
-public class PlayerKick : MonoBehaviour
+public class PlayerKick : NetworkBehaviour
 {
     [Header("Ball")]
     [SerializeField] private Rigidbody ball;
@@ -31,7 +32,7 @@ public class PlayerKick : MonoBehaviour
 
     private void Update()
     {
-        if (!enableLocalInput)
+        if (!IsOwner || !enableLocalInput)
         {
             return;
         }
@@ -39,8 +40,18 @@ public class PlayerKick : MonoBehaviour
         Keyboard keyboard = Keyboard.current;
         if (keyboard != null && keyboard[kickKey].wasPressedThisFrame)
         {
-            TryKick();
+            if (IsServer)
+                TryKick();
+            else
+                RequestKickToServerRpc();
         }
+    }
+
+    /* Send kick request to server to try. Hence, only server can try to move ball */
+    [ServerRpc]
+    private void RequestKickToServerRpc()
+    {
+        TryKick();
     }
 
     // Returns true if the kick was applied. Independent of keyboard input.
